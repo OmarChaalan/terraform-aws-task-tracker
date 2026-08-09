@@ -1,0 +1,37 @@
+# Terraform working directories
+**/.terraform/*
+
+# Terraform state
+*.tfstate
+*.tfstate.*
+
+# Variable values may contain environment-specific or sensitive data
+*.tfvars
+!*.tfvars.example
+
+# Crash logs
+crash.log
+crash.*.log
+
+# CLI configuration
+.terraformrc
+terraform.rc
+
+# Local plan files
+*.tfplan
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Local environment/secrets
+.env
+.env.*
+
+# Local SQLite/database files
+*.db
+*.sqlite
+*.sqlite3
+instance/

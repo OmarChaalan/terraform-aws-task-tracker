@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task Tracker</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <div class="background-glow glow-one"></div>
+  <div class="background-glow glow-two"></div>
+
+  <main class="page-shell">
+    <header class="hero">
+      <div class="hero-copy">
+        <span class="project-badge">AWS CLOUD PORTFOLIO</span>
+        <h1>Task Tracker</h1>
+        <p>
+          A lightweight Flask task manager built for a multi-tier AWS architecture.
+        </p>
+
+        <div class="architecture-row">
+          <span>ALB</span>
+          <i>→</i>
+          <span>EC2 Auto Scaling</span>
+          <i>→</i>
+          <span>Flask</span>
+          <i>→</i>
+          <span>RDS</span>
+        </div>
+      </div>
+
+      <div class="status-card">
+        <div class="status-dot"></div>
+        <div>
+          <strong>Application ready</strong>
+          <span>Health endpoint: <code>/health</code></span>
+        </div>
+      </div>
+    </header>
+
+    <section class="setup-grid">
+      <article class="card accent-card">
+        <div class="card-heading">
+          <div class="step-number">01</div>
+          <div>
+            <h2>Create a user</h2>
+            <p>Add a simple task owner. No authentication is required.</p>
+          </div>
+        </div>
+
+        <form method="post" action="{{ url_for('create_user') }}" class="form-stack">
+          <label for="name">User name</label>
+          <div class="input-row">
+            <input id="name" name="name" type="text" maxlength="100" placeholder="e.g. Omar" required>
+            <button type="submit">Add user</button>
+          </div>
+        </form>
+      </article>
+
+      <article class="card accent-card">
+        <div class="card-heading">
+          <div class="step-number">02</div>
+          <div>
+            <h2>Create a task</h2>
+            <p>Assign a task to one of the users you created.</p>
+          </div>
+        </div>
+
+        {% if users %}
+        <form method="post" action="{{ url_for('create_task') }}" class="form-stack">
+          <label for="task-user">Task details</label>
+          <div class="task-create-grid">
+            <select id="task-user" name="user_id" required>
+              <option value="">Select user</option>
+              {% for user in users %}
+                <option value="{{ user.id }}" {% if selected_user_id == user.id %}selected{% endif %}>{{ user.name }}</option>
+              {% endfor %}
+            </select>
+            <input name="title" type="text" maxlength="255" placeholder="What needs to be done?" required>
+            <button type="submit">Create task</button>
+          </div>
+        </form>
+        {% else %}
+        <div class="notice">
+          Create your first user to start adding tasks.
+        </div>
+        {% endif %}
+      </article>
+    </section>
+
+    <section class="card task-card">
+      <div class="task-header">
+        <div>
+          <span class="section-label">WORKSPACE</span>
+          <h2>Your tasks</h2>
+          <p>Manage, complete, edit, delete, or filter your tasks.</p>
+        </div>
+
+        <form method="get" class="filters">
+          <div class="filter-group">
+            <label for="filter-user">User</label>
+            <select id="filter-user" name="user_id">
+              <option value="">All users</option>
+              {% for user in users %}
+                <option value="{{ user.id }}" {% if selected_user_id == user.id %}selected{% endif %}>{{ user.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label for="filter-status">Status</label>
+            <select id="filter-status" name="status">
+              <option value="all" {% if status == "all" %}selected{% endif %}>All tasks</option>
+              <option value="open" {% if status == "open" %}selected{% endif %}>Open</option>
+              <option value="completed" {% if status == "completed" %}selected{% endif %}>Completed</option>
+            </select>
+          </div>
+
+          <button type="submit" class="button-secondary">Apply filters</button>
+        </form>
+      </div>
+
+      {% if tasks %}
+      <div class="task-list">
+        {% for task in tasks %}
+        <article class="task-item {% if task.is_complete %}completed{% endif %}">
+          <div class="task-left">
+            <div class="task-state-icon">
+              {% if task.is_complete %}✓{% else %}•{% endif %}
+            </div>
+
+            <div class="task-content">
+              <div class="task-meta">
+                <span class="status-badge {% if task.is_complete %}status-complete{% else %}status-open{% endif %}">
+                  {{ "Completed" if task.is_complete else "Open" }}
+                </span>
+                <span>{{ task.user.name }}</span>
+                <span>{{ task.created_at.strftime("%b %d, %Y • %H:%M") }}</span>
+              </div>
+
+              <form method="post" action="{{ url_for('edit_task', task_id=task.id) }}" class="edit-form">
+                <input name="title" value="{{ task.title }}" maxlength="255" required>
+                <button type="submit" class="button-secondary compact">Save</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="task-actions">
+            <form method="post" action="{{ url_for('toggle_task', task_id=task.id) }}">
+              <button type="submit" class="{% if task.is_complete %}button-reopen{% else %}button-complete{% endif %}">
+                {{ "Reopen" if task.is_complete else "Complete" }}
+              </button>
+            </form>
+
+            <form method="post" action="{{ url_for('delete_task', task_id=task.id) }}">
+              <button type="submit" class="button-danger">Delete</button>
+            </form>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">✓</div>
+        <h3>No tasks here yet</h3>
+        <p>Create a task above or change your current filters.</p>
+      </div>
+      {% endif %}
+    </section>
+
+    <footer>
+      <span>Task Tracker</span>
+      <span>Flask • AWS • Terraform</span>
+    </footer>
+  </main>
+</body>
+</html>
