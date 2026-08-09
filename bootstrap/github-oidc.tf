@@ -41,7 +41,7 @@ data "aws_iam_policy_document" "github_actions_assume_role" {
       variable = "token.actions.githubusercontent.com:sub"
 
       values = [
-        "repo:OmarChaalan/terraform-aws-task-tracker:ref:refs/heads/main"
+        "repo:OmarChaalan@131204573/terraform-aws-task-tracker@1329191418:ref:refs/heads/main"
       ]
     }
   }
