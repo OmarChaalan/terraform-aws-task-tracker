@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "environments/**"
+      - "modules/**"
+      - "app/**"
+      - ".github/workflows/terraform.yml"
+
+  workflow_dispatch:
 
 permissions:
   id-token: write
@@ -19,10 +26,11 @@ env:
   TF_VAR_public_subnet_cidrs: '["10.0.1.0/24","10.0.2.0/24"]'
   TF_VAR_private_app_subnet_cidrs: '["10.0.3.0/24","10.0.4.0/24"]'
   TF_VAR_private_db_subnet_cidrs: '["10.0.5.0/24","10.0.6.0/24"]'
+  TF_VAR_instance_type: t3.micro
 
 jobs:
   terraform:
-    name: Terraform Plan
+    name: Terraform Deploy
     runs-on: ubuntu-latest
 
     defaults:
