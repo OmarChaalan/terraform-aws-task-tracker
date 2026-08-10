@@ -29,28 +29,8 @@ data "aws_iam_policy_document" "github_actions_iam" {
     ]
 
     resources = [
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ec2-role",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ecs-execution-role",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ecs-task-role"
-    ]
-  }
-
-  statement {
-    sid    = "ManageTaskTrackerInstanceProfile"
-    effect = "Allow"
-
-    actions = [
-      "iam:CreateInstanceProfile",
-      "iam:DeleteInstanceProfile",
-      "iam:GetInstanceProfile",
-      "iam:AddRoleToInstanceProfile",
-      "iam:RemoveRoleFromInstanceProfile",
-      "iam:TagInstanceProfile",
-      "iam:UntagInstanceProfile"
-    ]
-
-    resources = [
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:instance-profile/${var.environment}-task-tracker-instance-profile"
     ]
   }
 
@@ -63,7 +43,6 @@ data "aws_iam_policy_document" "github_actions_iam" {
     ]
 
     resources = [
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ec2-role",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ecs-execution-role",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ecs-task-role"
     ]

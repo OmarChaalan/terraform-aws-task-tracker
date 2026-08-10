@@ -8,9 +8,14 @@ output "alb_dns_name" {
   value       = aws_lb.app.dns_name
 }
 
-output "autoscaling_group_name" {
-  description = "Name of the application Auto Scaling Group"
-  value       = aws_autoscaling_group.app.name
+output "ecs_cluster_name" {
+  description = "Name of the ECS cluster"
+  value       = aws_ecs_cluster.app.name
+}
+
+output "ecs_service_name" {
+  description = "Name of the ECS Fargate service"
+  value       = aws_ecs_service.app.name
 }
 
 output "rds_endpoint" {
@@ -19,7 +24,7 @@ output "rds_endpoint" {
 }
 
 output "app_assets_bucket" {
-  description = "S3 bucket containing application artifacts and static assets"
+  description = "S3 bucket containing application static assets"
   value       = aws_s3_bucket.app_assets.bucket
 }
 

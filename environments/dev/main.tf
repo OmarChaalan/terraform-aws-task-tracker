@@ -116,88 +116,6 @@ resource "aws_vpc_security_group_ingress_rule" "db_from_app" {
   ip_protocol = "tcp"
 }
 
-data "aws_ami" "amazon_linux" {
-  most_recent = true
-  owners      = ["amazon"]
-
-  filter {
-    name   = "name"
-    values = ["al2023-ami-2023.*-x86_64"]
-  }
-
-  filter {
-    name   = "virtualization-type"
-    values = ["hvm"]
-  }
-}
-
-resource "aws_launch_template" "app" {
-  name_prefix   = "${var.environment}-task-tracker-"
-  image_id      = data.aws_ami.amazon_linux.id
-  instance_type = var.instance_type
-
-
-  vpc_security_group_ids = [
-    aws_security_group.app_sg.id
-  ]
-
-  iam_instance_profile {
-    name = aws_iam_instance_profile.app.name
-  }
-
-  user_data = base64encode(templatefile("${path.module}/user_data.sh", {
-    db_secret_arn = aws_db_instance.app.master_user_secret[0].secret_arn
-    app_bucket    = aws_s3_bucket.app_assets.bucket
-
-    app_version = md5(join("", [
-      filemd5("${path.module}/../../app/app.py"),
-      filemd5("${path.module}/../../app/requirements.txt"),
-      filemd5("${path.module}/../../app/templates/index.html"),
-      filemd5("${path.module}/../../app/static/styles.css")
-    ]))
-  }))
-
-  depends_on = [
-    aws_iam_role_policy.app_config,
-    aws_s3_object.app_py,
-    aws_s3_object.requirements,
-    aws_s3_object.index_html,
-    aws_s3_object.styles_css
-  ]
-
-  tag_specifications {
-    resource_type = "instance"
-
-    tags = merge(local.common_tags, {
-      Name = "${var.environment}-task-tracker-app"
-    })
-  }
-}
-
-resource "aws_lb_target_group" "app" {
-  name        = "${var.environment}-task-tracker-tg"
-  port        = 5000
-  protocol    = "HTTP"
-  vpc_id      = module.vpc.vpc_id
-  target_type = "instance"
-
-  health_check {
-    enabled             = true
-    path                = "/health"
-    port                = "traffic-port"
-    protocol            = "HTTP"
-    matcher             = "200"
-    interval            = 30
-    timeout             = 5
-    healthy_threshold   = 2
-    unhealthy_threshold = 2
-  }
-
-  tags = merge(local.common_tags, {
-    Name = "${var.environment}-task-tracker-tg"
-  })
-}
-
 resource "aws_lb" "app" {
   name               = "${var.environment}-task-tracker-alb"
   internal           = false
@@ -225,41 +143,6 @@ resource "aws_lb_listener" "app" {
   }
 }
 
-resource "aws_autoscaling_group" "app" {
-  name = "${var.environment}-task-tracker-app"
-
-  min_size         = 0
-  desired_capacity = 0
-  max_size         = 4
-
-  vpc_zone_identifier = module.vpc.private_app_subnet_ids
-
-  target_group_arns = [
-    aws_lb_target_group.app.arn
-  ]
-
-  health_check_type         = "ELB"
-  health_check_grace_period = 120
-
-  launch_template {
-    id      = aws_launch_template.app.id
-    version = aws_launch_template.app.latest_version
-  }
-
-  instance_refresh {
-    strategy = "Rolling"
-
-    preferences {
-      min_healthy_percentage = 50
-    }
-  }
-
-  tag {
-    key                 = "Name"
-    value               = "${var.environment}-task-tracker-app"
-    propagate_at_launch = true
-  }
-}
 
 resource "aws_db_subnet_group" "app" {
   name = "${var.environment}-task-tracker-db-subnet-group"
@@ -340,85 +223,6 @@ resource "aws_ssm_parameter" "db_port" {
   tags = local.common_tags
 }
 
-resource "aws_iam_role" "app" {
-  name = "${var.environment}-task-tracker-ec2-role"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-
-    Statement = [
-      {
-        Effect = "Allow"
-
-        Principal = {
-          Service = "ec2.amazonaws.com"
-        }
-
-        Action = "sts:AssumeRole"
-      }
-    ]
-  })
-
-  tags = local.common_tags
-}
-
-resource "aws_iam_role_policy" "app_config" {
-  name = "${var.environment}-task-tracker-app-config"
-  role = aws_iam_role.app.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-
-    Statement = [
-      {
-        Effect = "Allow"
-
-        Action = [
-          "ssm:GetParameter",
-          "ssm:GetParameters"
-        ]
-
-        Resource = [
-          aws_ssm_parameter.db_endpoint.arn,
-          aws_ssm_parameter.db_name.arn,
-          aws_ssm_parameter.db_username.arn,
-          aws_ssm_parameter.db_port.arn
-        ]
-      },
-
-      {
-        Effect = "Allow"
-
-        Action = [
-          "secretsmanager:GetSecretValue"
-        ]
-
-        Resource = [
-          aws_db_instance.app.master_user_secret[0].secret_arn
-        ]
-      },
-
-      {
-        Effect = "Allow"
-
-        Action = [
-          "s3:GetObject"
-        ]
-
-        Resource = [
-          "${aws_s3_bucket.app_assets.arn}/artifacts/*",
-          "${aws_s3_bucket.app_assets.arn}/static/*"
-        ]
-      }
-    ]
-  })
-}
-
-resource "aws_iam_instance_profile" "app" {
-  name = "${var.environment}-task-tracker-instance-profile"
-  role = aws_iam_role.app.name
-}
-
 data "aws_caller_identity" "current" {}
 
 
@@ -460,38 +264,6 @@ resource "aws_s3_bucket_public_access_block" "app_assets" {
   restrict_public_buckets = true
 }
 
-
-resource "aws_s3_object" "app_py" {
-  bucket = aws_s3_bucket.app_assets.id
-  key    = "artifacts/app.py"
-  source = "${path.module}/../../app/app.py"
-
-  etag = filemd5("${path.module}/../../app/app.py")
-
-  content_type = "text/x-python"
-}
-
-
-resource "aws_s3_object" "requirements" {
-  bucket = aws_s3_bucket.app_assets.id
-  key    = "artifacts/requirements.txt"
-  source = "${path.module}/../../app/requirements.txt"
-
-  etag = filemd5("${path.module}/../../app/requirements.txt")
-
-  content_type = "text/plain"
-}
-
-
-resource "aws_s3_object" "index_html" {
-  bucket = aws_s3_bucket.app_assets.id
-  key    = "artifacts/templates/index.html"
-  source = "${path.module}/../../app/templates/index.html"
-
-  etag = filemd5("${path.module}/../../app/templates/index.html")
-
-  content_type = "text/html"
-}
 
 resource "aws_s3_object" "styles_css" {
   bucket = aws_s3_bucket.app_assets.id
@@ -675,14 +447,14 @@ resource "aws_cloudwatch_metric_alarm" "alb_5xx" {
   })
 }
 
-resource "aws_cloudwatch_metric_alarm" "asg_cpu_high" {
-  alarm_name        = "${var.environment}-task-tracker-asg-high-cpu"
-  alarm_description = "Alerts when average ASG EC2 CPU utilization is high"
+resource "aws_cloudwatch_metric_alarm" "ecs_cpu_high" {
+  alarm_name        = "${var.environment}-task-tracker-ecs-high-cpu"
+  alarm_description = "Alerts when average ECS service CPU utilization is high"
 
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
 
-  namespace   = "AWS/EC2"
+  namespace   = "AWS/ECS"
   metric_name = "CPUUtilization"
   statistic   = "Average"
 
@@ -690,13 +462,14 @@ resource "aws_cloudwatch_metric_alarm" "asg_cpu_high" {
   threshold = 70
 
   dimensions = {
-    AutoScalingGroupName = aws_autoscaling_group.app.name
+    ClusterName = aws_ecs_cluster.app.name
+    ServiceName = aws_ecs_service.app.name
   }
 
   treat_missing_data = "notBreaching"
 
   tags = merge(local.common_tags, {
-    Name = "${var.environment}-task-tracker-asg-high-cpu"
+    Name = "${var.environment}-task-tracker-ecs-high-cpu"
   })
 }
 
@@ -761,7 +534,7 @@ resource "aws_cloudwatch_dashboard" "app" {
       },
 
       # --------------------------------------------------
-      # ASG EC2 CPU
+      # ECS Service CPU
       # --------------------------------------------------
       {
         type   = "metric"
@@ -771,16 +544,18 @@ resource "aws_cloudwatch_dashboard" "app" {
         height = 6
 
         properties = {
-          title  = "ASG Average CPU"
+          title  = "ECS Service Average CPU"
           region = var.region
           view   = "timeSeries"
 
           metrics = [
             [
-              "AWS/EC2",
+              "AWS/ECS",
               "CPUUtilization",
-              "AutoScalingGroupName",
-              aws_autoscaling_group.app.name
+              "ClusterName",
+              aws_ecs_cluster.app.name,
+              "ServiceName",
+              aws_ecs_service.app.name
             ]
           ]
 

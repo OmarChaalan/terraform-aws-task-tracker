@@ -33,9 +33,3 @@ variable "private_db_subnet_cidrs" {
   description = "CIDR blocks for private subnets for the Database"
   type        = list(string)
 }
-
-variable "instance_type" {
-  description = "EC2 instance type used by the Flask application"
-  type        = string
-  default     = "t3.micro"
-}
