@@ -8,7 +8,7 @@ data "aws_caller_identity" "current" {}
 data "aws_iam_policy_document" "github_actions_iam" {
 
   statement {
-    sid    = "ManageTaskTrackerEC2Role"
+    sid    = "ManageTaskTrackerRoles"
     effect = "Allow"
 
     actions = [
@@ -23,11 +23,15 @@ data "aws_iam_policy_document" "github_actions_iam" {
       "iam:DeleteRolePolicy",
       "iam:ListRolePolicies",
       "iam:ListAttachedRolePolicies",
-      "iam:ListInstanceProfilesForRole"
+      "iam:ListInstanceProfilesForRole",
+      "iam:AttachRolePolicy",
+      "iam:DetachRolePolicy"
     ]
 
     resources = [
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ec2-role"
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ec2-role",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ecs-execution-role",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ecs-task-role"
     ]
   }
 
@@ -51,7 +55,7 @@ data "aws_iam_policy_document" "github_actions_iam" {
   }
 
   statement {
-    sid    = "PassTaskTrackerEC2Role"
+    sid    = "PassTaskTrackerRoles"
     effect = "Allow"
 
     actions = [
@@ -59,14 +63,16 @@ data "aws_iam_policy_document" "github_actions_iam" {
     ]
 
     resources = [
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ec2-role"
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ec2-role",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ecs-execution-role",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.environment}-task-tracker-ecs-task-role"
     ]
   }
 }
 
 resource "aws_iam_policy" "github_actions_iam" {
   name        = "${var.environment}-task-tracker-github-actions-iam"
-  description = "Allows GitHub Actions to manage only the Task Tracker EC2 IAM resources"
+  description = "Allows GitHub Actions to manage the Task Tracker EC2 and ECS IAM resources"
 
   policy = data.aws_iam_policy_document.github_actions_iam.json
 
