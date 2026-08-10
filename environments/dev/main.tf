@@ -227,7 +227,8 @@ data "aws_caller_identity" "current" {}
 
 
 resource "aws_s3_bucket" "app_assets" {
-  bucket = "${var.environment}-task-tracker-assets-${data.aws_caller_identity.current.account_id}"
+  bucket        = "${var.environment}-task-tracker-assets-${data.aws_caller_identity.current.account_id}"
+  force_destroy = true
 
   tags = merge(local.common_tags, {
     Name = "${var.environment}-task-tracker-assets"
@@ -599,6 +600,7 @@ resource "aws_cloudwatch_dashboard" "app" {
 resource "aws_ecr_repository" "app" {
   name                 = "${var.environment}-task-tracker"
   image_tag_mutability = "MUTABLE"
+  force_delete         = true
 
   image_scanning_configuration {
     scan_on_push = true
