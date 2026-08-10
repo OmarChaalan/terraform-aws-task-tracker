@@ -221,15 +221,15 @@ resource "aws_lb_listener" "app" {
 
   default_action {
     type             = "forward"
-    target_group_arn = aws_lb_target_group.app.arn
+    target_group_arn = aws_lb_target_group.ecs.arn
   }
 }
 
 resource "aws_autoscaling_group" "app" {
   name = "${var.environment}-task-tracker-app"
 
-  min_size         = 2
-  desired_capacity = 2
+  min_size         = 0
+  desired_capacity = 0
   max_size         = 4
 
   vpc_zone_identifier = module.vpc.private_app_subnet_ids
@@ -818,5 +818,18 @@ resource "aws_cloudwatch_dashboard" "app" {
         }
       }
     ]
+  })
+}
+
+resource "aws_ecr_repository" "app" {
+  name                 = "${var.environment}-task-tracker"
+  image_tag_mutability = "MUTABLE"
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+
+  tags = merge(local.common_tags, {
+    Name = "${var.environment}-task-tracker-ecr"
   })
 }
