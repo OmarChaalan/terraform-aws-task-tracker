@@ -16,8 +16,13 @@ permissions:
   id-token: write
   contents: read
 
+concurrency:
+  group: terraform-dev
+  cancel-in-progress: false
+
 env:
   AWS_REGION: us-east-1
+  ECR_REPOSITORY: dev-task-tracker
 
   TF_VAR_region: us-east-1
   TF_VAR_environment: dev
@@ -26,11 +31,12 @@ env:
   TF_VAR_public_subnet_cidrs: '["10.0.1.0/24","10.0.2.0/24"]'
   TF_VAR_private_app_subnet_cidrs: '["10.0.3.0/24","10.0.4.0/24"]'
   TF_VAR_private_db_subnet_cidrs: '["10.0.5.0/24","10.0.6.0/24"]'
-  TF_VAR_instance_type: t3.micro
+  TF_VAR_container_image_tag: ${{ github.sha }}
+  TF_VAR_ecs_desired_count: "2"
 
 jobs:
   terraform:
-    name: Terraform Deploy
+    name: Build and Deploy
     runs-on: ubuntu-latest
 
     defaults:
@@ -58,6 +64,41 @@ jobs:
 
       - name: Terraform Validate
         run: terraform validate
+
+      - name: Check ECR repository
+        id: ecr
+        shell: bash
+        run: |
+          if aws ecr describe-repositories \
+            --repository-names "$ECR_REPOSITORY" \
+            --region "$AWS_REGION" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bootstrap infrastructure without ECS tasks
+        if: steps.ecr.outputs.exists == 'false'
+        env:
+          TF_VAR_ecs_desired_count: "0"
+        run: |
+          terraform plan -input=false -out=bootstrap.tfplan
+          terraform apply -auto-approve bootstrap.tfplan
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push Docker image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build \
+            --tag "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" \
+            ../../app
+
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
 
       - name: Terraform Plan
         run: terraform plan -input=false -out=tfplan

@@ -116,7 +116,7 @@ resource "aws_ecs_task_definition" "app" {
   container_definitions = jsonencode([
     {
       name      = "task-tracker"
-      image     = "${aws_ecr_repository.app.repository_url}:v2"
+      image     = "${aws_ecr_repository.app.repository_url}:${var.container_image_tag}"
       essential = true
 
       portMappings = [
@@ -208,7 +208,7 @@ resource "aws_ecs_service" "app" {
   cluster         = aws_ecs_cluster.app.id
   task_definition = aws_ecs_task_definition.app.arn
 
-  desired_count = 2
+  desired_count = var.ecs_desired_count
   launch_type   = "FARGATE"
 
   health_check_grace_period_seconds = 60
